@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Evolução do Globo: Jogo de merge</title>
+    <style>
+        :root {
+            --bg-color: #1a1a2e;
+            --slot-color: rgba(255, 255, 255, 0.05);
+            --accent: #4ecca3;
+        }
+
+        body {
+            margin: 0;
+            background: var(--bg-color);
+            color: white;
+            font-family: 'Segoe UI', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            transition: background 1.2s ease;
+            user-select: none;
+            min-height: 100vh;
+        }
+
+        #hud {
+            text-align: center;
+            padding: 20px;
+            width: 100%;
+            background: rgba(0,0,0,0.4);
+            margin-bottom: 20px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+        }
+
+        .dna-display {
+            font-size: 2.5rem;
+            font-weight: bold;
+            color: #4ecca3;
+            text-shadow: 0 0 15px rgba(78, 204, 163, 0.5);
+        }
+
+        #board {
+            display: grid;
+            grid-template-columns: repeat(4, 85px);
+            grid-template-rows: repeat(4, 85px);
+            gap: 12px;
+            background: rgba(255,255,255,0.1);
+            padding: 15px;
+            border-radius: 15px;
+            border: 2px solid rgba(255,255,255,0.1);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        .slot {
+            width: 85px;
+            height: 85px;
+            background: var(--slot-color);
+            border-radius: 12px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            border: 1px solid rgba(255,255,255,0.02);
+        }
+
+        .unit {
+            width: 75px;
+            height: 75px;
+            border-radius: 15px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 2.8rem;
+            cursor: pointer;
+            position: absolute;
+            transition: transform 0.1s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            z-index: 2;
+            animation: spawn 0.3s ease-out;
+        }
+
+        .unit:active { transform: scale(0.85); }
+
+        @keyframes spawn {
+            from { transform: scale(0); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        .click-float {
+            position: absolute;
+            color: #4ecca3;
+            font-weight: bold;
+            font-size: 1.2rem;
+            pointer-events: none;
+            animation: floatUp 0.6s ease-out forwards;
+            z-index: 10;
+        }
+
+        @keyframes floatUp {
+            0% { transform: translateY(0); opacity: 1; }
+            100% { transform: translateY(-60px); opacity: 0; }
+        }
+
+        .controls {
+            margin-top: 30px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+        }
+
+        button {
+            padding: 15px 40px;
+            font-size: 1.1rem;
+            border: none;
+            border-radius: 30px;
+            background: var(--accent);
+            color: #1a1a2e;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+            transition: 0.3s;
+        }
+
+        button:hover:not(:disabled) { transform: translateY(-3px); filter: brightness(1.1); }
+        button:disabled { background: #444; color: #888; cursor: not-allowed; }
+
+        .era-tag {
+            background: rgba(255,255,255,0.15);
+            padding: 6px 20px;
+            border-radius: 20px;
+            font-size: 1rem;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            margin-bottom: 8px;
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+
+        /* Modal de Exportação */
+        #export-btn { position: fixed; bottom: 20px; right: 20px; background: #5765f2; color: white; padding: 10px 20px; font-size: 0.9rem;}
+        #modal {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.95); z-index: 100; flex-direction: column;
+            align-items: center; justify-content: center; padding: 20px;
+        }
+        #code-area {
+            width: 80%; height: 60%; background: #111; color: #4ecca3;
+            font-family: 'Consolas', monospace; padding: 15px; border-radius: 10px;
+            white-space: pre; margin-bottom: 20px; border: 1px solid #333;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="hud">
+        <div class="era-tag" id="era-display">Era: Primordial</div>
+        <div class="dna-display">🧬 <span id="dna-count">0</span></div>
+    </div>
+
+    <div id="board"></div>
+
+    <div class="controls">
+        <button id="buy-btn" onclick="buyUnit()">Comprar Vida (Custo: 10)</button>
+        <span id="income-display" style="color: #4ecca3; font-weight: bold; font-size: 1.2rem;">Ganhos: 0 DNA/s</span>
+    </div>
+
+    <button id="export-btn" onclick="toggleModal(true)">Exportar html</button>
+
+    <div id="modal">
+        <h2 style="color: white;">Código Fonte do Jogo</h2>
+        <textarea id="code-area" readonly></textarea>
+        <div style="display: flex; gap: 15px;">
+            <button onclick="copyCode()">📋 Copiar Td</button>
+            <button style="background: #ff4757; color: white;" onclick="toggleModal(false)">Fechar</button>
+        </div>
+    </div>
+
+    <script>
+        let dna = 80;
+        let income = 0;
+        let currentEra = 0;
+        let buyCost = 10;
+
+        // Eras atualizadas conforme seu pedido
+        const eras = [
+            { name: "Primordial", bg: "#1a1a2e", units: ['🦠', '🌿', '🦐', '🐠'] },
+            { name: "Pré-Histórica", bg: "#2d4030", units: ['🦎', '🐍', '🦖', '🦕'] },
+            { name: "Era do Gelo", bg: "#1e3d59", units: ['🐭', '🐺', '🐯', '🦣'] },
+            { name: "Era da Pedra", bg: "#4a3728", units: ['🪨', '🗿', '🛖', '♨️'] },
+            { name: "Era do Fogo", bg: "#6b2112", units: ['🔥', '⛓️', '📜', '🛞'] },
+            { name: "Era da Moeda", bg: "#2d3436", units: ['🪙', '💲', '🏠', '🤝'] },
+            { name: "Anos Proféticos", bg: "#4b2c5e", units: ['👑', '🕊️', '🫅', '✝️'] },
+                { name: "Idade Média", bg: "#ffd32a", units: ['⛪', '🧙‍♀️', '🩸', '🏇'] },
+             { name: "Renascentista", bg: "#5d2510", units: ['🎨', '👩‍🎨', '🖼️', '💃'] },
+             { name: "Grandes Navegações", bg: "#78909C", units: ['⛵', '🌎', '🌶️', '🔫'] },
+                { name: "Idade Moderna", bg: "#A1887F", units: ['⚖️', '🏦', '🕯️', '⚔️'] },
+        { name: "Revolução Industrial", bg: "#90A4AE", units: ['💵', '🧑‍🏭', '🏙️', '🏭'] } ,                 { name: "Guerras Mundiais", bg: "#8D8D8D", units: ['🪖', '💣', '☠️', '☢️'] },
+               { name: "Guerra Fria", bg: "#7E909A", units: ['❄️', '💹', '👥', '🗡️'] },
+          { name: "Descobertas Cientificas", bg: "#5a8f29", units: ['🔭', '☀️', '♾️', '🧪'] },
+               { name: "Dias atuais", bg: "#4A90E2", units: ['📱', '💡', '🤑', '👩‍🚀'] },
+            { name: "Fim dos tempos", bg: "#424242", units: ['❓', '☣️', '👤', '🌍', '☄️', '🌌','🌀'] }
+        ];
+
+        const boardElement = document.getElementById('board');
+        const dnaElement = document.getElementById('dna-count');
+        const incomeElement = document.getElementById('income-display');
+        const buyBtn = document.getElementById('buy-btn');
+
+        // Gerar Grade
+        for (let i = 0; i < 16; i++) {
+            const slot = document.createElement('div');
+            slot.classList.add('slot');
+            slot.dataset.index = i;
+            slot.addEventListener('dragover', e => e.preventDefault());
+            slot.addEventListener('drop', handleDrop);
+            boardElement.appendChild(slot);
+        }
+
+        function updateUI() {
+            dnaElement.innerText = Math.floor(dna).toLocaleString();
+            incomeElement.innerText = `Ganhos: ${income.toFixed(1)} DNA/s`;
+            buyBtn.disabled = dna < buyCost;
+            buyBtn.innerText = `Gerar ${eras[currentEra].units[0]} (Custo: ${buyCost})`;
+        }
+
+        function buyUnit() {
+            if (dna >= buyCost) {
+                const emptySlots = Array.from(document.querySelectorAll('.slot')).filter(s => s.children.length === 0);
+                if (emptySlots.length > 0) {
+                    dna -= buyCost;
+                    buyCost = Math.floor(buyCost * 1.25); 
+                    createUnit(0, emptySlots[0]);
+                    updateUI();
+                }
+            }
+        }
+
+        function createUnit(lvl, parent) {
+            const unit = document.createElement('div');
+            unit.classList.add('unit');
+            unit.draggable = true;
+            unit.dataset.lvl = lvl;
+            unit.innerText = eras[currentEra].units[lvl];
+            
+            // Lógica de Clicker
+            unit.addEventListener('mousedown', (e) => {
+                const clickValue = (parseInt(lvl) + 1) * (currentEra + 1) * 5; // Click buffado
+                dna += clickValue;
+                showClickText(e.clientX, e.clientY, `+${clickValue}`);
+                updateUI();
+            });
+
+            // Lógica de Drag
+            unit.addEventListener('dragstart', (e) => {
+                e.dataTransfer.setData('text/plain', parent.dataset.index);
+                setTimeout(() => unit.style.display = 'none', 0);
+            });
+            unit.addEventListener('dragend', () => unit.style.display = 'flex');
+
+            parent.appendChild(unit);
+            calculateIncome();
+        }
+
+        function showClickText(x, y, text) {
+            const el = document.createElement('div');
+            el.className = 'click-float';
+            el.innerText = text;
+            el.style.left = `${x}px`;
+            el.style.top = `${y}px`;
+            document.body.appendChild(el);
+            setTimeout(() => el.remove(), 600);
+        }
+
+        function handleDrop(e) {
+            const fromIndex = e.dataTransfer.getData('text/plain');
+            const fromSlot = document.querySelector(`[data-index="${fromIndex}"]`);
+            const toSlot = this;
+            const draggedUnit = fromSlot.querySelector('.unit');
+            const targetUnit = toSlot.querySelector('.unit');
+
+            if (!draggedUnit) return;
+
+            if (!targetUnit) {
+                toSlot.appendChild(draggedUnit);
+            } else if (targetUnit !== draggedUnit && targetUnit.dataset.lvl === draggedUnit.dataset.lvl) {
+                const nextLvl = parseInt(targetUnit.dataset.lvl) + 1;
+                
+                if (nextLvl < eras[currentEra].units.length) {
+                    toSlot.innerHTML = '';
+                    fromSlot.innerHTML = '';
+                    createUnit(nextLvl, toSlot);
+                } else {
+                    advanceEra();
+                }
+            }
+            calculateIncome();
+        }
+
+        function calculateIncome() {
+            const units = document.querySelectorAll('.unit');
+            income = 0;
+            units.forEach(u => {
+                // Income muito mais alto: Base 10 elevado ao nível
+                income += Math.pow(2, parseInt(u.dataset.lvl)) * (currentEra + 1);
+            });
+        }
+
+        function advanceEra() {
+            if (currentEra < eras.length - 1) {
+                currentEra++;
+                document.body.style.background = eras[currentEra].bg;
+                document.getElementById('era-display').innerText = `Era: ${eras[currentEra].name}`;
+                alert(`CONQUISTA ALCANÇADA! Iniciando a ${eras[currentEra].name}`);
+                
+                // Limpa board
+                document.querySelectorAll('.slot').forEach(s => s.innerHTML = '');
+                dna += 1000 * (currentEra + 1);
+                buyCost = 10 * (currentEra + 3); // Custo reseta mas escala um pouco
+                calculateIncome();
+            } else {
+                alert("Chegamos ao fim dos tempos, eu acho!");
+		dna += 9999999999999
+            }
+        }
+
+        // Loop de ganhos (10 vezes por segundo)
+        setInterval(() => {
+            dna += income / 10;
+            updateUI();
+        }, 100);
+
+        // Funções de Exportação
+        function toggleModal(show) {
+            const modal = document.getElementById('modal');
+            const codeArea = document.getElementById('code-area');
+            if (show) {
+                codeArea.value = document.documentElement.outerHTML;
+                modal.style.display = 'flex';
+            } else {
+                modal.style.display = 'none';
+            }
+        }
+
+        function copyCode() {
+            const codeArea = document.getElementById('code-area');
+            codeArea.select();
+            document.execCommand('copy');
+            alert("Código copiado com sucesso!");
+        }
+    </script>
+</body>
+</html>
